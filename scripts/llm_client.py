@@ -6,6 +6,7 @@ from dataclasses import dataclass, asdict
 from urllib.request import Request, urlopen
 
 from scripts.verify_environment import load_config
+from scripts.token_accounting import TokenUsage
 
 
 @dataclass(frozen=True)
@@ -121,12 +122,23 @@ def normalize_response(result, api, latency_ms):
     else:
         raise ValueError(f"Unsupported API: {api}")
 
+    tokens = TokenUsage(
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cached_tokens=cached_tokens
+    )
+
+    if api == "openai":
+        tokens.validate_reported_total(
+            result["usage"]["total_tokens"]
+        )
+
     return LlmResponse(
         model=result["model"],
         content=content,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
-        total_tokens=input_tokens + output_tokens,
+        total_tokens=tokens.total_tokens,
         cached_tokens=cached_tokens,
         latency_ms=round(latency_ms, 3),
         finish_reason=finish_reason
